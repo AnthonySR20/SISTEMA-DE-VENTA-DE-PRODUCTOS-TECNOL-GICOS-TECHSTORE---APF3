@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,19 +29,18 @@ public class PedidoService {
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
     private final UsuarioService usuarioService;
+    private final InventarioService inventarioService;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          ProductoRepository productoRepository,
-                         UsuarioService usuarioService) {
+                         UsuarioService usuarioService,
+                         InventarioService inventarioService) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.usuarioService = usuarioService;
+        this.inventarioService = inventarioService;
     }
 
-    /**
-     * Crea un pedido: valida producto activo y stock, descuenta inventario
-     * y calcula el total en el backend (nunca confia en el cliente).
-     */
     @Transactional
     public PedidoResponse crear(String email, PedidoRequest request) {
         Usuario usuario = usuarioService.porEmail(email);
@@ -54,10 +54,12 @@ public class PedidoService {
                 .usuario(usuario)
                 .fecha(LocalDateTime.now())
                 .estado(EstadoPedido.PENDIENTE)
+                .metodoPago(request.metodoPago())
                 .total(BigDecimal.ZERO)
                 .build();
 
         BigDecimal total = BigDecimal.ZERO;
+        List<MovimientoPendiente> pendientes = new ArrayList<>();
         for (Map.Entry<Long, Integer> entry : cantidades.entrySet()) {
             Producto producto = productoRepository.findById(entry.getKey())
                     .orElseThrow(() -> new RecursoNoEncontradoException("Producto no encontrado con id " + entry.getKey()));
@@ -71,8 +73,11 @@ public class PedidoService {
                         + "'. Disponible: " + producto.getStock());
             }
 
-            producto.setStock(producto.getStock() - cantidad);
+            int stockAnterior = producto.getStock();
+            int stockNuevo = stockAnterior - cantidad;
+            producto.setStock(stockNuevo);
             productoRepository.save(producto);
+            pendientes.add(new MovimientoPendiente(producto, cantidad, stockAnterior, stockNuevo));
 
             BigDecimal precio = producto.getPrecio();
             BigDecimal subtotal = precio.multiply(BigDecimal.valueOf(cantidad));
@@ -88,8 +93,13 @@ public class PedidoService {
             total = total.add(subtotal);
         }
 
-        pedido.setTotal(total);
+        BigDecimal descuento = pedido.getDescuento() != null ? pedido.getDescuento() : BigDecimal.ZERO;
+        pedido.setTotal(total.subtract(descuento));
         Pedido guardado = pedidoRepository.save(pedido);
+        for (MovimientoPendiente p : pendientes) {
+            inventarioService.registrarAutomatico(p.producto(), TipoMovimiento.SALIDA, p.cantidad(),
+                    p.stockAnterior(), p.stockNuevo(), "Venta - Pedido #" + guardado.getId(), guardado.getId());
+        }
         return toResponse(guardado);
     }
 
@@ -110,10 +120,6 @@ public class PedidoService {
         return toResponse(pedido);
     }
 
-    /**
-     * Cancela un pedido PENDIENTE y devuelve el stock. Un CLIENTE solo puede
-     * cancelar sus propios pedidos.
-     */
     @Transactional
     public PedidoResponse cancelar(Long id, String email, boolean esAdmin) {
         Pedido pedido = pedidoRepository.findById(id)
@@ -131,8 +137,6 @@ public class PedidoService {
         return toResponse(pedidoRepository.save(pedido));
     }
 
-    // ---------------- Panel administrativo ----------------
-
     @Transactional(readOnly = true)
     public PageResponse<PedidoResponse> adminListar(EstadoPedido estado, Long usuarioId,
                                                     LocalDateTime desde, LocalDateTime hasta,
@@ -146,7 +150,13 @@ public class PedidoService {
         Pedido pedido = pedidoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
 
-        if (nuevoEstado == EstadoPedido.CANCELADO && pedido.getEstado() != EstadoPedido.CANCELADO) {
+        if (pedido.getEstado() == nuevoEstado) {
+            return toResponse(pedido);
+        }
+        if (pedido.getEstado() == EstadoPedido.CANCELADO) {
+            throw new ReglaNegocioException("Un pedido cancelado no puede cambiar de estado");
+        }
+        if (nuevoEstado == EstadoPedido.CANCELADO) {
             restaurarStock(pedido);
         }
         pedido.setEstado(nuevoEstado);
@@ -156,8 +166,12 @@ public class PedidoService {
     private void restaurarStock(Pedido pedido) {
         for (DetallePedido detalle : pedido.getDetalles()) {
             Producto producto = detalle.getProducto();
-            producto.setStock(producto.getStock() + detalle.getCantidad());
+            int stockAnterior = producto.getStock();
+            int stockNuevo = stockAnterior + detalle.getCantidad();
+            producto.setStock(stockNuevo);
             productoRepository.save(producto);
+            inventarioService.registrarAutomatico(producto, TipoMovimiento.ENTRADA, detalle.getCantidad(),
+                    stockAnterior, stockNuevo, "Cancelacion - Pedido #" + pedido.getId(), pedido.getId());
         }
     }
 
@@ -171,6 +185,11 @@ public class PedidoService {
                         d.getSubtotal()))
                 .toList();
 
+        BigDecimal subtotal = detalles.stream()
+                .map(DetallePedidoResponse::subtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal descuento = pedido.getDescuento() != null ? pedido.getDescuento() : BigDecimal.ZERO;
+
         String cliente = pedido.getUsuario().getNombre() + " " + pedido.getUsuario().getApellido();
         return new PedidoResponse(
                 pedido.getId(),
@@ -178,7 +197,13 @@ public class PedidoService {
                 cliente,
                 pedido.getFecha(),
                 pedido.getEstado(),
+                pedido.getMetodoPago(),
+                subtotal,
+                descuento,
                 pedido.getTotal(),
                 detalles);
+    }
+
+    private record MovimientoPendiente(Producto producto, int cantidad, int stockAnterior, int stockNuevo) {
     }
 }

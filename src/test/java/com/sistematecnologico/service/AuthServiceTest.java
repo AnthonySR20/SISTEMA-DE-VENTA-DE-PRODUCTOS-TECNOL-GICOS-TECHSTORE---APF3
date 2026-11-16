@@ -97,7 +97,7 @@ class AuthServiceTest {
     @DisplayName("registrar(): crea cliente y devuelve token")
     void registrarOk() {
         RegistroRequest req = new RegistroRequest("Juan", "Perez", "juan@test.com", "clave123");
-        UsuarioResponse resp = new UsuarioResponse(1L, "Juan", "Perez", "juan@test.com", true, Rol.CLIENTE, null);
+        UsuarioResponse resp = new UsuarioResponse(1L, "Juan", "Perez", "juan@test.com", true, Rol.CLIENTE, null, true);
         Usuario u = usuario("juan@test.com", true);
 
         when(usuarioService.registrarCliente(req)).thenReturn(resp);
