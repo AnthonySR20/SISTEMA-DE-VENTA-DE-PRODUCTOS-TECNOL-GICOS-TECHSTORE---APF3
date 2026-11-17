@@ -10,7 +10,6 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
   imports: [ReactiveFormsModule, DecimalPipe],
   template: `
     <h1 class="titulo-pagina">Productos</h1>
-    <p class="subtitulo-pagina">CRUD completo del inventario de TechStore.</p>
 
     @if (error()) {
       <div class="mensaje-error">{{ error() }}</div>

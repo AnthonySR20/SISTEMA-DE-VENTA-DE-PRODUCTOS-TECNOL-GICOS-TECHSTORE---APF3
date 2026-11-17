@@ -1,4 +1,4 @@
-.lista {
+.pedidos {
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -10,45 +10,93 @@
   &__cabecera {
     display: flex;
     justify-content: space-between;
-    align-items: center;
-    margin-bottom: 14px;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
   }
 
   &__fecha {
-    color: #64748b;
+    color: var(--texto-suave);
     font-size: 0.88rem;
-    margin-left: 6px;
+    margin-left: 8px;
   }
 
-  &__detalles {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.9rem;
+  &__pago {
+    display: block;
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+    margin-top: 3px;
+  }
 
-    tr {
-      border-bottom: 1px solid #f1f5f9;
+  &__badges {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__progreso {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
+  }
+
+  &__paso {
+    font-size: 0.75rem;
+    padding: 4px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--borde);
+    color: var(--texto-suave);
+    background: transparent;
+    &--activo {
+      background: color-mix(in srgb, var(--primario) 12%, transparent);
+      color: var(--texto);
+      border-color: color-mix(in srgb, var(--primario) 35%, var(--borde));
+      font-weight: 600;
     }
-
-    td {
-      padding: 8px 4px;
+    &--cancelado {
+      opacity: 0.45;
     }
   }
 
-  &__cantidad {
-    color: #64748b;
-    text-align: center;
+  &__aviso {
+    font-size: 0.86rem;
+    color: var(--texto-suave);
+    background: color-mix(in srgb, #d97706 10%, transparent);
+    border-left: 3px solid #d97706;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin: 8px 0 12px;
+    &--listo {
+      background: color-mix(in srgb, #2563eb 10%, transparent);
+      border-left-color: #2563eb;
+      color: var(--texto);
+    }
+    &--ok {
+      background: color-mix(in srgb, #16a34a 10%, transparent);
+      border-left-color: #16a34a;
+      color: var(--texto);
+    }
   }
 
-  &__derecha {
-    text-align: right;
-    font-weight: 600;
+  &__tabla {
+    margin-top: 8px;
   }
 
   &__pie {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     margin-top: 14px;
     font-size: 1.05rem;
+    flex-wrap: wrap;
+  }
+
+  &__acciones {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
   }
 }

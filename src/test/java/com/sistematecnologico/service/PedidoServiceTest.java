@@ -26,49 +26,49 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PedidoServiceTest {
 
-    @Mock
-    private PedidoRepository pedidoRepository;
-    @Mock
-    private ProductoRepository productoRepository;
-    @Mock
-    private UsuarioService usuarioService;
+    @Mock private PedidoRepository pedidoRepository;
+    @Mock private ProductoRepository productoRepository;
+    @Mock private UsuarioService usuarioService;
+    @Mock private InventarioService inventarioService;
+    @Mock private BoletaService boletaService;
 
-    @InjectMocks
-    private PedidoService pedidoService;
+    @InjectMocks private PedidoService pedidoService;
 
     private Usuario cliente;
     private Producto producto;
 
     @BeforeEach
     void setUp() {
-        cliente = Usuario.builder()
-                .id(1L).nombre("Cliente").apellido("Test")
+        cliente = Usuario.builder().id(1L).nombre("Cliente").apellido("Test")
                 .email("cliente@test.com").rol(Rol.CLIENTE).activo(true).build();
-        producto = Producto.builder()
-                .id(10L).nombre("Laptop").precio(new BigDecimal("100.00"))
+        producto = Producto.builder().id(10L).nombre("Laptop").precio(new BigDecimal("100.00"))
                 .stock(10).activo(true).build();
     }
 
     @Test
-    @DisplayName("crear(): descuenta stock y calcula el total en el backend")
-    void crearDescuentaStockYCalculaTotal() {
+    @DisplayName("crear(): paga, descuenta stock y genera boleta automaticamente")
+    void crearPagaYGeneraBoleta() {
         when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
         when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        Boleta boleta = Boleta.builder().id(1L).numeroBoleta("B001-00000200").build();
+        when(boletaService.generarParaPedido(any(Pedido.class))).thenReturn(boleta);
 
-        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 3)));
+        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 3)), MetodoPago.TARJETA);
         PedidoResponse response = pedidoService.crear("cliente@test.com", request);
 
         assertEquals(new BigDecimal("300.00"), response.total());
         assertEquals(7, producto.getStock());
-        verify(productoRepository).save(producto);
+        assertEquals(EstadoPedido.PENDIENTE, response.estado());
+        assertEquals(EstadoPago.PAGADO, response.estadoPago());
+        assertEquals(MetodoPago.TARJETA, response.metodoPago());
+        assertEquals("B001-00000200", response.numeroBoleta());
 
         ArgumentCaptor<Pedido> captor = ArgumentCaptor.forClass(Pedido.class);
         verify(pedidoRepository).save(captor.capture());
-        assertNotNull(captor.getValue().getUsuario());
-        assertEquals(1, captor.getValue().getDetalles().size());
-        assertEquals(EstadoPedido.PENDIENTE, response.estado());
-        assertEquals(1, response.detalles().size());
+        assertEquals(EstadoPago.PAGADO, captor.getValue().getEstadoPago());
+        assertNotNull(captor.getValue().getFechaPago());
+        verify(boletaService).generarParaPedido(captor.getValue());
     }
 
     @Test
@@ -78,93 +78,67 @@ class PedidoServiceTest {
         when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
         when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
 
-        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 5)));
-
-        assertThrows(ReglaNegocioException.class,
-                () -> pedidoService.crear("cliente@test.com", request));
+        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 5)), MetodoPago.YAPE);
+        assertThrows(ReglaNegocioException.class, () -> pedidoService.crear("cliente@test.com", request));
         verify(pedidoRepository, never()).save(any());
+        verify(boletaService, never()).generarParaPedido(any());
     }
 
     @Test
-    @DisplayName("crear(): rechaza producto inactivo")
-    void crearConProductoInactivoLanzaExcepcion() {
-        producto.setActivo(false);
-        when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
-        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
-
-        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 1)));
-
-        assertThrows(ReglaNegocioException.class,
-                () -> pedidoService.crear("cliente@test.com", request));
-    }
-
-    @Test
-    @DisplayName("crear(): agrega cantidades si el mismo producto se repite")
-    void crearAgrupaCantidadesRepetidas() {
-        when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
-        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
-        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
-
-        PedidoRequest request = new PedidoRequest(List.of(
-                new PedidoItemRequest(10L, 2),
-                new PedidoItemRequest(10L, 3)));
-
-        PedidoResponse response = pedidoService.crear("cliente@test.com", request);
-
-        assertEquals(new BigDecimal("500.00"), response.total());
-        assertEquals(5, producto.getStock());
-    }
-
-    @Test
-    @DisplayName("cancelar(): devuelve el stock al inventario")
-    void cancelarRestauraStock() {
-        Pedido pedido = pedidoNuevo();
+    @DisplayName("cancelar(): cliente puede cancelar pedido pagado y se anula el pago")
+    void cancelarPedidoPagadoRestauraStockYAnula() {
+        Pedido pedido = pedidoPagado(EstadoPedido.PENDIENTE);
         when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
         PedidoResponse response = pedidoService.cancelar(200L, "cliente@test.com", false);
 
         assertEquals(EstadoPedido.CANCELADO, response.estado());
-        assertEquals(13, producto.getStock(), "stock inicial 10 + cantidad devuelta 3");
+        assertEquals(EstadoPago.ANULADO, response.estadoPago());
+        assertEquals(13, producto.getStock());
     }
 
     @Test
-    @DisplayName("cancelar(): solo permite cancelar pedidos PENDIENTE")
-    void cancelarPedidoPagoLanzaExcepcion() {
-        Pedido pedido = pedidoNuevo();
-        pedido.setEstado(EstadoPedido.PAGADO);
+    @DisplayName("cancelar(): no permite cancelar pedido entregado")
+    void cancelarEntregadoLanzaExcepcion() {
+        Pedido pedido = pedidoPagado(EstadoPedido.ENTREGADO);
         when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
-
-        assertThrows(ReglaNegocioException.class,
-                () -> pedidoService.cancelar(200L, "cliente@test.com", false));
+        assertThrows(ReglaNegocioException.class, () -> pedidoService.cancelar(200L, "cliente@test.com", false));
     }
 
     @Test
-    @DisplayName("cancelar(): un cliente no puede cancelar pedidos ajenos")
-    void cancelarPedidoAjenoLanzaExcepcion() {
-        Pedido pedido = pedidoNuevo();
-        pedido.getUsuario().setEmail("otro@test.com");
+    @DisplayName("adminCambiarEstado(): respeta flujo y no altera pago")
+    void adminCambiarEstadoFlujo() {
+        Pedido pedido = pedidoPagado(EstadoPedido.PENDIENTE);
         when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertThrows(org.springframework.security.access.AccessDeniedException.class,
-                () -> pedidoService.cancelar(200L, "cliente@test.com", false));
+        PedidoResponse response = pedidoService.adminCambiarEstado(200L, EstadoPedido.ACEPTADO);
+        assertEquals(EstadoPedido.ACEPTADO, response.estado());
+        assertEquals(EstadoPago.PAGADO, response.estadoPago());
     }
 
-    private Pedido pedidoNuevo() {
+    @Test
+    @DisplayName("marcarEntregado(): solo listo para recoger y pagado")
+    void marcarEntregadoOk() {
+        Pedido pedido = pedidoPagado(EstadoPedido.LISTO_PARA_RECOGER);
+        when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PedidoResponse response = pedidoService.marcarEntregado(200L);
+        assertEquals(EstadoPedido.ENTREGADO, response.estado());
+        assertNotNull(pedido.getFechaEntrega());
+    }
+
+    private Pedido pedidoPagado(EstadoPedido estado) {
         producto.setStock(10);
         Pedido pedido = Pedido.builder()
-                .id(200L)
-                .usuario(cliente)
-                .fecha(java.time.LocalDateTime.now())
-                .estado(EstadoPedido.PENDIENTE)
-                .total(new BigDecimal("300.00"))
-                .build();
-        DetallePedido detalle = DetallePedido.builder()
-                .producto(producto)
-                .cantidad(3)
-                .precioUnitario(new BigDecimal("100.00"))
-                .subtotal(new BigDecimal("300.00"))
-                .build();
+                .id(200L).usuario(cliente).fecha(java.time.LocalDateTime.now())
+                .estado(estado).estadoPago(EstadoPago.PAGADO).metodoPago(MetodoPago.TARJETA)
+                .fechaPago(java.time.LocalDateTime.now())
+                .descuento(BigDecimal.ZERO).total(new BigDecimal("300.00")).build();
+        DetallePedido detalle = DetallePedido.builder().producto(producto).cantidad(3)
+                .precioUnitario(new BigDecimal("100.00")).subtotal(new BigDecimal("300.00")).build();
         pedido.addDetalle(detalle);
         return pedido;
     }

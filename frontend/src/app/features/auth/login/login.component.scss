@@ -1,7 +1,7 @@
 .auth {
   display: flex;
   justify-content: center;
-  padding: 40px 0;
+  padding: 40px 16px;
 
   &__card {
     width: 100%;
@@ -15,7 +15,7 @@
   }
 
   &__sub {
-    color: #64748b;
+    color: var(--texto-suave);
     font-size: 0.9rem;
     margin-bottom: 24px;
   }
@@ -28,22 +28,7 @@
   &__enlace {
     margin-top: 20px;
     font-size: 0.9rem;
-    color: #64748b;
+    color: var(--texto-suave);
     text-align: center;
-  }
-
-  &__demo {
-    margin-top: 14px;
-    font-size: 0.78rem;
-    color: #94a3b8;
-    background: #f8fafc;
-    border-radius: 8px;
-    padding: 10px;
-    text-align: center;
-    code {
-      background: #e2e8f0;
-      border-radius: 4px;
-      padding: 1px 5px;
-    }
   }
 }

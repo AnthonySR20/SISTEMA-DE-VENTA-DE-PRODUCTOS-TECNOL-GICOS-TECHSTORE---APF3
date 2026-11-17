@@ -4,6 +4,7 @@ import com.sistematecnologico.dto.reporte.ProductoStockBajo;
 import com.sistematecnologico.dto.reporte.ResumenReporte;
 import com.sistematecnologico.dto.reporte.TopProducto;
 import com.sistematecnologico.dto.reporte.VentasPorCategoria;
+import com.sistematecnologico.entity.EstadoPago;
 import com.sistematecnologico.entity.EstadoPedido;
 import com.sistematecnologico.repository.DetallePedidoRepository;
 import com.sistematecnologico.repository.PedidoRepository;
@@ -44,7 +45,7 @@ public class ReporteService {
                 totalVentas,
                 pedidoRepository.count(),
                 pedidoRepository.countByEstado(EstadoPedido.PENDIENTE),
-                pedidoRepository.countByEstado(EstadoPedido.PAGADO),
+                pedidoRepository.countByEstadoPago(EstadoPago.PAGADO),
                 pedidoRepository.countByEstado(EstadoPedido.CANCELADO),
                 usuarioRepository.count(),
                 productoRepository.count());

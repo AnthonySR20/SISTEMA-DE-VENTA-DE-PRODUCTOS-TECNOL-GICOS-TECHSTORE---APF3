@@ -2,12 +2,15 @@ package com.sistematecnologico.controller;
 
 import com.sistematecnologico.dto.pedido.PedidoRequest;
 import com.sistematecnologico.dto.pedido.PedidoResponse;
+import com.sistematecnologico.entity.Boleta;
 import com.sistematecnologico.service.PedidoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -17,7 +20,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/pedidos")
-@Tag(name = "Pedidos", description = "Creacion, historial y cancelacion de pedidos del cliente")
+@Tag(name = "Pedidos", description = "Creacion, historial, cancelacion y boletas del cliente")
 @SecurityRequirement(name = "bearerAuth")
 public class PedidoController {
 
@@ -28,7 +31,7 @@ public class PedidoController {
     }
 
     @PostMapping
-    @Operation(summary = "Crea un pedido con lista de productos (descuenta stock)")
+    @Operation(summary = "Crea un pedido (pago presencial pendiente, sin boleta)")
     public ResponseEntity<PedidoResponse> crear(@Valid @RequestBody PedidoRequest request,
                                                 Authentication authentication) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -48,9 +51,19 @@ public class PedidoController {
     }
 
     @PatchMapping("/{id}/cancelar")
-    @Operation(summary = "Cancela un pedido PENDIENTE (devuelve el stock)")
+    @Operation(summary = "Cancela un pedido permitido (devuelve el stock segun reglas)")
     public ResponseEntity<PedidoResponse> cancelar(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity.ok(pedidoService.cancelar(id, authentication.getName(), esAdmin(authentication)));
+    }
+
+    @GetMapping("/{id}/boleta")
+    @Operation(summary = "Descarga la boleta PDF del pedido (propia y pagada)")
+    public ResponseEntity<byte[]> boleta(@PathVariable Long id, Authentication authentication) {
+        Boleta boleta = pedidoService.obtenerBoleta(id, authentication.getName(), esAdmin(authentication));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"boleta-" + boleta.getNumeroBoleta() + ".pdf\"")
+                .body(boleta.getPdfContenido());
     }
 
     private boolean esAdmin(Authentication authentication) {

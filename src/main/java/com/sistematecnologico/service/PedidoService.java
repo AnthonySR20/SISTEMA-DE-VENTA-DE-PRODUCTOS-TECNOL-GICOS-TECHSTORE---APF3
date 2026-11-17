@@ -18,32 +18,46 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class PedidoService {
+
+    private static final List<EstadoPedido> FLUJO = List.of(
+            EstadoPedido.PENDIENTE,
+            EstadoPedido.ACEPTADO,
+            EstadoPedido.EN_PREPARACION,
+            EstadoPedido.LISTO_PARA_RECOGER
+    );
+
+    private static final Set<MetodoPago> METODOS_PERMITIDOS = EnumSet.of(
+            MetodoPago.YAPE, MetodoPago.PLIN, MetodoPago.TARJETA, MetodoPago.TRANSFERENCIA
+    );
 
     private final PedidoRepository pedidoRepository;
     private final ProductoRepository productoRepository;
     private final UsuarioService usuarioService;
     private final InventarioService inventarioService;
+    private final BoletaService boletaService;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          ProductoRepository productoRepository,
                          UsuarioService usuarioService,
-                         InventarioService inventarioService) {
+                         InventarioService inventarioService,
+                         BoletaService boletaService) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.usuarioService = usuarioService;
         this.inventarioService = inventarioService;
+        this.boletaService = boletaService;
     }
 
     @Transactional
     public PedidoResponse crear(String email, PedidoRequest request) {
         Usuario usuario = usuarioService.porEmail(email);
+        if (request.metodoPago() == null || !METODOS_PERMITIDOS.contains(request.metodoPago())) {
+            throw new ReglaNegocioException("Selecciona un metodo de pago valido");
+        }
 
         Map<Long, Integer> cantidades = new LinkedHashMap<>();
         for (PedidoItemRequest item : request.items()) {
@@ -54,8 +68,11 @@ public class PedidoService {
                 .usuario(usuario)
                 .fecha(LocalDateTime.now())
                 .estado(EstadoPedido.PENDIENTE)
+                .estadoPago(EstadoPago.PAGADO)
                 .metodoPago(request.metodoPago())
+                .fechaPago(LocalDateTime.now())
                 .total(BigDecimal.ZERO)
+                .descuento(BigDecimal.ZERO)
                 .build();
 
         BigDecimal total = BigDecimal.ZERO;
@@ -89,7 +106,6 @@ public class PedidoService {
                     .subtotal(subtotal)
                     .build();
             pedido.addDetalle(detalle);
-
             total = total.add(subtotal);
         }
 
@@ -100,6 +116,9 @@ public class PedidoService {
             inventarioService.registrarAutomatico(p.producto(), TipoMovimiento.SALIDA, p.cantidad(),
                     p.stockAnterior(), p.stockNuevo(), "Venta - Pedido #" + guardado.getId(), guardado.getId());
         }
+
+        Boleta boleta = boletaService.generarParaPedido(guardado);
+        guardado.setBoleta(boleta);
         return toResponse(guardado);
     }
 
@@ -112,8 +131,7 @@ public class PedidoService {
 
     @Transactional(readOnly = true)
     public PedidoResponse obtener(Long id, String email, boolean esAdmin) {
-        Pedido pedido = pedidoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
+        Pedido pedido = obtenerEntidad(id);
         if (!esAdmin && !pedido.getUsuario().getEmail().equals(email)) {
             throw new AccessDeniedException("No puede acceder a un pedido de otro usuario");
         }
@@ -122,18 +140,21 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse cancelar(Long id, String email, boolean esAdmin) {
-        Pedido pedido = pedidoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
-
+        Pedido pedido = obtenerEntidad(id);
         if (!esAdmin && !pedido.getUsuario().getEmail().equals(email)) {
             throw new AccessDeniedException("No puede cancelar un pedido de otro usuario");
         }
-        if (pedido.getEstado() != EstadoPedido.PENDIENTE) {
-            throw new ReglaNegocioException("Solo se pueden cancelar pedidos en estado PENDIENTE");
+        if (pedido.getEstado() == EstadoPedido.CANCELADO) {
+            return toResponse(pedido);
         }
-
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            throw new ReglaNegocioException("No se puede cancelar un pedido que ya fue entregado");
+        }
         restaurarStock(pedido);
         pedido.setEstado(EstadoPedido.CANCELADO);
+        if (pedido.getEstadoPago() == EstadoPago.PAGADO) {
+            pedido.setEstadoPago(EstadoPago.ANULADO);
+        }
         return toResponse(pedidoRepository.save(pedido));
     }
 
@@ -147,20 +168,66 @@ public class PedidoService {
 
     @Transactional
     public PedidoResponse adminCambiarEstado(Long id, EstadoPedido nuevoEstado) {
-        Pedido pedido = pedidoRepository.findById(id)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
-
+        Pedido pedido = obtenerEntidad(id);
         if (pedido.getEstado() == nuevoEstado) {
             return toResponse(pedido);
         }
-        if (pedido.getEstado() == EstadoPedido.CANCELADO) {
-            throw new ReglaNegocioException("Un pedido cancelado no puede cambiar de estado");
+        if (pedido.getEstado() == EstadoPedido.CANCELADO || pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            throw new ReglaNegocioException("No se puede cambiar el estado de un pedido " + pedido.getEstado().name().toLowerCase());
+        }
+        if (nuevoEstado == EstadoPedido.ENTREGADO) {
+            throw new ReglaNegocioException("Use la accion de marcar como entregado");
         }
         if (nuevoEstado == EstadoPedido.CANCELADO) {
             restaurarStock(pedido);
+            pedido.setEstado(EstadoPedido.CANCELADO);
+            if (pedido.getEstadoPago() == EstadoPago.PAGADO) {
+                pedido.setEstadoPago(EstadoPago.ANULADO);
+            }
+            return toResponse(pedidoRepository.save(pedido));
+        }
+
+        int idxActual = FLUJO.indexOf(pedido.getEstado());
+        int idxNuevo = FLUJO.indexOf(nuevoEstado);
+        if (idxActual == -1 || idxNuevo == -1 || idxNuevo != idxActual + 1) {
+            throw new ReglaNegocioException("Transicion de estado no permitida");
         }
         pedido.setEstado(nuevoEstado);
         return toResponse(pedidoRepository.save(pedido));
+    }
+
+    @Transactional
+    public PedidoResponse marcarEntregado(Long id) {
+        Pedido pedido = obtenerEntidad(id);
+        if (pedido.getEstadoPago() != EstadoPago.PAGADO) {
+            throw new ReglaNegocioException("No se puede entregar un pedido que no esta pagado");
+        }
+        if (pedido.getEstado() == EstadoPedido.ENTREGADO) {
+            return toResponse(pedido);
+        }
+        if (pedido.getEstado() != EstadoPedido.LISTO_PARA_RECOGER) {
+            throw new ReglaNegocioException("El pedido debe estar LISTO_PARA_RECOGER para marcarse como entregado");
+        }
+        pedido.setEstado(EstadoPedido.ENTREGADO);
+        pedido.setFechaEntrega(LocalDateTime.now());
+        return toResponse(pedidoRepository.save(pedido));
+    }
+
+    @Transactional(readOnly = true)
+    public Boleta obtenerBoleta(Long pedidoId, String email, boolean esAdmin) {
+        Pedido pedido = obtenerEntidad(pedidoId);
+        if (!esAdmin && !pedido.getUsuario().getEmail().equals(email)) {
+            throw new AccessDeniedException("No puede acceder a la boleta de otro usuario");
+        }
+        if (pedido.getEstadoPago() != EstadoPago.PAGADO && pedido.getEstadoPago() != EstadoPago.ANULADO) {
+            throw new ReglaNegocioException("La boleta solo esta disponible para pedidos pagados");
+        }
+        return boletaService.obtenerPorPedido(pedidoId);
+    }
+
+    public Pedido obtenerEntidad(Long id) {
+        return pedidoRepository.findById(id)
+                .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
     }
 
     private void restaurarStock(Pedido pedido) {
@@ -189,21 +256,31 @@ public class PedidoService {
                 .map(DetallePedidoResponse::subtotal)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal descuento = pedido.getDescuento() != null ? pedido.getDescuento() : BigDecimal.ZERO;
-
         String cliente = pedido.getUsuario().getNombre() + " " + pedido.getUsuario().getApellido();
+        String numeroBoleta = null;
+        try {
+            if (pedido.getBoleta() != null) {
+                numeroBoleta = pedido.getBoleta().getNumeroBoleta();
+            }
+        } catch (Exception ignored) {
+        }
         return new PedidoResponse(
                 pedido.getId(),
                 pedido.getUsuario().getId(),
                 cliente,
+                pedido.getUsuario().getEmail(),
                 pedido.getFecha(),
                 pedido.getEstado(),
+                pedido.getEstadoPago(),
                 pedido.getMetodoPago(),
+                pedido.getFechaPago(),
+                pedido.getFechaEntrega(),
+                numeroBoleta,
                 subtotal,
                 descuento,
                 pedido.getTotal(),
                 detalles);
     }
 
-    private record MovimientoPendiente(Producto producto, int cantidad, int stockAnterior, int stockNuevo) {
-    }
+    private record MovimientoPendiente(Producto producto, int cantidad, int stockAnterior, int stockNuevo) {}
 }
