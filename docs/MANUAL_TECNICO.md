@@ -73,10 +73,10 @@ Colección Postman: `docs/postman/TechStore.postman_collection.json` (variable `
 ## 5. Verificación
 
 ```bash
-./mvnw test                       # 19 tests backend
+./mvnw test                       # 21 tests backend
 cd frontend
 npm install
-npm test                          # 6 archivos / 16 tests Vitest + jsdom
+npm test                          # 6 archivos / 25 tests Vitest + jsdom
 npm run build                     # bundle de producción
 ```
 
@@ -84,7 +84,7 @@ Perfil de test H2: `jdbc:h2:mem:techstore;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FAL
 
 ## 6. Despliegue
 
-Repo preparado, despliegue ejecutado por el usuario:
+Despliegue ejecutado y operativo:
 
 1. PostgreSQL gestionado (Neon/Railway/Render).
 2. Backend Render/Railway con Dockerfile y variables de `.env.example`.
@@ -92,7 +92,7 @@ Repo preparado, despliegue ejecutado por el usuario:
 4. Actualizar `CORS_ORIGINS` y redeploy backend.
 5. Ver checklist en `docs/DESPLIEGUE.md`.
 
-No se garantiza URL pública hasta que el usuario complete el despliegue con sus credenciales.
+URLs públicas verificadas: frontend https://techstore-frontend-two.vercel.app y backend https://techstore-backend-74yp.onrender.com (health: `/actuator/health`).
 
 ## 7. Puntos para sustentar
 
@@ -101,4 +101,4 @@ No se garantiza URL pública hasta que el usuario complete el despliegue con sus
 - Guardar el snooze de 3 min del popup invitado en `localStorage` (`techstore_promo_snooze_hasta`); la **×** no persiste y el flag de promoción vive en BD.
 - Seguridad en dos capas: `authInterceptor`/guards y `@PreAuthorize`.
 - Tests unitarios, integración y de UI con textos exactos.
-- Limitación declarada: pagos simulados y despliegue preparado, no ejecutado desde este entorno.
+- Limitación declarada: pagos simulados; despliegue ejecutado y verificado en Vercel/Render/Neon.

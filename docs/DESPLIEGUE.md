@@ -35,8 +35,9 @@ Proyecto full stack: **backend Spring Boot 4 (API REST + JWT)** y **frontend Ang
 3. Anota `usuario` y `password`.
 4. (Opcional) Ejecuta el script `docs/sql/techstore_schema.sql` en esa base para precargar el esquema y los datos iniciales. Si no, Hibernate creará el esquema automáticamente (`DDL_AUTO=update`).
 
-> Credenciales de prueba que crea `DataInitializer` al primer arranque:
+> Credenciales de prueba locales que crea `DataInitializer` al primer arranque:
 > `admin@techstore.com / Admin123*` y `cliente@techstore.com / Cliente123*`.
+> En el despliegue se usan credenciales distintas, entregadas fuera del repositorio.
 
 ---
 
@@ -179,4 +180,17 @@ Incluye `frontend/vercel.json` con el _rewrite_ de SPA.
 
 > Los secretos **nunca** se suben al repositorio: todo se inyecta por variables de entorno. Si una contraseña real estuvo antes en el código, rótala en el proveedor antes de desplegar.
 >
-> Este repositorio está **preparado** para Render/Vercel; el despliegue externo lo ejecuta el usuario desde su cuenta. Hasta entonces no hay URL pública operativa garantizada.
+> Despliegue ejecutado y verificado desde las cuentas del propietario. Los secretos no están en el repositorio; se inyectan por variables de entorno en Render/Neon.
+
+---
+
+## 8. Accesos desplegados
+
+| Recurso           | URL                                                              | Identificador                          |
+| ----------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| Frontend          | https://techstore-frontend-two.vercel.app                        | `prj_gHheBl0i60L01dM2u5K0SsotENCE`     |
+| Backend           | https://techstore-backend-74yp.onrender.com                      | `srv-dc5ld84ipgvc73cqcnlg`             |
+| Health check      | https://techstore-backend-74yp.onrender.com/actuator/health      | `/actuator/health`                     |
+| Consola Neon      | https://console.neon.tech/app/projects/dry-base-23341362         | `dry-base-23341362`                    |
+| Dashboard Render  | https://dashboard.render.com/web/srv-dc5ld84ipgvc73cqcnlg        | `techstore-backend`                    |
+| Dashboard Vercel  | https://vercel.com/anthony-sr-20/techstore-frontend              | `techstore-frontend`                   |

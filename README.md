@@ -7,7 +7,7 @@ Aplicación web **full stack** de comercio electrónico de productos tecnológic
 - **Backend:** API REST con Spring Boot 4.1.1, Spring Data JPA/Hibernate, Spring Security + **JWT**, Swagger/OpenAPI, tests (JUnit + Mockito + MockMvc).
 - **Frontend:** SPA en **Angular 21** (standalone, TypeScript, SASS), con tests **Vitest**.
 - **Base de datos:** PostgreSQL.
-- **Despliegue:** backend en Render/Railway y frontend en Vercel/Netlify (preparado; la ejecución la hace el usuario).
+- **Despliegue:** backend operativo en Render con PostgreSQL gestionado en Neon y frontend operativo en Vercel.
 
 > Este README documenta el sistema completo. Las instrucciones de despliegue están en `docs/DESPLIEGUE.md`, los manuales en `docs/MANUAL_USUARIO.md` y `docs/MANUAL_TECNICO.md`.
 
@@ -172,7 +172,7 @@ CREATE DATABASE sistema_tecnologico;   # 1. crear la BD (una vez)
 cd frontend
 npm install
 npm start          # ng serve → http://localhost:4200 (API en http://localhost:8080/api)
-npm test           # Vitest + jsdom (16 specs)
+npm test           # Vitest + jsdom (25 pruebas)
 npm run build      # build de producción
 ```
 
@@ -237,7 +237,7 @@ cd frontend && npm test
 ## 12. Decisiones técnicas y limitaciones
 
 - **Spring Boot 4.1.1 + Jackson 3:** `jjwt-jackson` arrastra Jackson 2.x y provoca conflicto de clases con Jackson 3 (`tools.jackson`). Se eligió **`jjwt-gson`** (mismo API JJWT, 0.12.6) para evitarlo sin bajar de versión de Spring Boot.
-- **Verificación sin PostgreSQL:** los credenciales de PostgreSQL local no estaban disponibles durante el desarrollo, por lo que los tests y la verificación del flujo completo se ejecutan con **H2 estándar** (perfil `h2`). El arranque en producción/local contra PostgreSQL requiere definir `DB_URL`/`DB_USER`/`DB_PASSWORD` (documentado arriba).
+- **Verificación con H2 y PostgreSQL:** los tests automatizados usan **H2 estándar** (perfil `h2`), y el despliegue fue verificado contra PostgreSQL gestionado en Neon con `DB_URL`/`DB_USER`/`DB_PASSWORD`.
 - **Pagos:** la pasarela es simulada y está documentada; el sistema registra pago, boleta PDF y anulación, pero no contacta con un proveedor externo.
 - **DTOs y registro:** se usan `record` de Java para DTOs (inmutables, sin Lombok) y Lombok para las entidades JPA.
 - **Paginación:** respuestas paginadas a través de `PageResponse<T>` (evita serializar `PageImpl`).
