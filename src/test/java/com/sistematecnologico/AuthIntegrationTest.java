@@ -90,7 +90,9 @@ class AuthIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"items\":[{\"productoId\":" + productoId + ",\"cantidad\":3}],\"metodoPago\":\"YAPE\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.total").value(7500.00))
+                .andExpect(jsonPath("$.subtotal").value(7500.00))
+                .andExpect(jsonPath("$.descuento").value(1500.00))
+                .andExpect(jsonPath("$.total").value(6000.00))
                 .andExpect(jsonPath("$.estado").value("PENDIENTE"))
                 .andExpect(jsonPath("$.metodoPago").value("YAPE"))
                 .andReturn();
@@ -114,6 +116,11 @@ class AuthIntegrationTest {
         mockMvc.perform(get("/api/productos/" + productoId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stock").value(stockInicial));
+
+        mockMvc.perform(get("/api/auth/perfil")
+                        .header("Authorization", "Bearer " + tokenCliente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.promocionDisponible").value(true));
 
         mockMvc.perform(get("/api/admin/pedidos")
                         .header("Authorization", "Bearer " + tokenCliente))

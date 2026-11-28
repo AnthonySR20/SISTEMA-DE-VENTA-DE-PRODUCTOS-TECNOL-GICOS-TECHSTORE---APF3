@@ -4,6 +4,7 @@ import com.sistematecnologico.dto.configuracion.ConfiguracionRequest;
 import com.sistematecnologico.dto.configuracion.ConfiguracionResponse;
 import com.sistematecnologico.entity.Configuracion;
 import com.sistematecnologico.repository.ConfiguracionRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,6 +14,9 @@ public class ConfiguracionService {
     private static final Long ID_UNICO = 1L;
 
     private final ConfiguracionRepository configuracionRepository;
+
+    @Value("${app.promocion.porcentaje:20}")
+    private int promocionPorcentaje;
 
     public ConfiguracionService(ConfiguracionRepository configuracionRepository) {
         this.configuracionRepository = configuracionRepository;
@@ -52,7 +56,8 @@ public class ConfiguracionService {
                 c.getDireccion(),
                 c.getFacebookUrl(),
                 c.getInstagramUrl(),
-                c.getTwitterUrl()
+                c.getTwitterUrl(),
+                promocionPorcentaje
         );
     }
 }

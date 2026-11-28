@@ -1,59 +1,26 @@
-# Frontend
+# Frontend TechStore
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.12.
+SPA de Angular 21 para el sistema de venta de productos tecnológicos: catálogo, carrito, pagos simulados, boletas PDF, autenticación JWT y panel administrativo.
 
-## Development server
-
-To start a local development server, run:
+## Ejecución local
 
 ```bash
-ng serve
+npm install
+npm start
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+Abre `http://localhost:4200`. La API debe estar disponible en `http://localhost:8080/api` o en la URL configurada en `src/environments/environment.ts`.
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+## Verificación
 
 ```bash
-ng generate component component-name
+npm test
+npm run build
+npx prettier --check "src/**/*.{ts,html,scss,json}"
 ```
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## Producción
 
-```bash
-ng generate --help
-```
+La URL productiva de la API se define en `src/environments/environment.prod.ts`. Vercel/Netlify usa `vercel.json`/`netlify.toml` para redirigir las rutas SPA a `index.html`. La promoción de bienvenida, el snooze de 3 minutos, la imagen del popup y el porcentaje mostrado se controlan desde `PromoService`; el porcentaje por defecto llega desde el backend (`PROMOCION_PORCENTAJE`).
 
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Más detalles en `../docs/DESPLIEGUE.md` y `../docs/MANUAL_USUARIO.md`.

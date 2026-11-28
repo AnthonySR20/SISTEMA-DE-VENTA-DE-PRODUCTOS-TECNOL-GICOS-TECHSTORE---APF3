@@ -31,7 +31,7 @@ public class PedidoController {
     }
 
     @PostMapping
-    @Operation(summary = "Crea un pedido (pago presencial pendiente, sin boleta)")
+    @Operation(summary = "Crea un pedido con pago simulado aprobado y boleta generada")
     public ResponseEntity<PedidoResponse> crear(@Valid @RequestBody PedidoRequest request,
                                                 Authentication authentication) {
         return ResponseEntity.status(HttpStatus.CREATED)

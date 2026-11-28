@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { AuthResponse, LoginRequest, RegistroRequest } from '../models/models';
+import { AuthResponse, LoginRequest, RegistroRequest, UsuarioResponse } from '../models/models';
 import { Router } from '@angular/router';
 
 @Injectable({ providedIn: 'root' })
@@ -14,7 +14,7 @@ export class AuthService {
 
   constructor(
     private http: HttpClient,
-    private router: Router
+    private router: Router,
   ) {}
 
   get token(): string | null {
@@ -41,14 +41,30 @@ export class AuthService {
   }
 
   login(credenciales: LoginRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, credenciales).pipe(
-      tap((res) => this.guardarSesion(res))
-    );
+    return this.http
+      .post<AuthResponse>(`${environment.apiUrl}/auth/login`, credenciales)
+      .pipe(tap((res) => this.guardarSesion(res)));
   }
 
   registro(datos: RegistroRequest): Observable<AuthResponse> {
-    return this.http.post<AuthResponse>(`${environment.apiUrl}/auth/registro`, datos).pipe(
-      tap((res) => this.guardarSesion(res))
+    return this.http
+      .post<AuthResponse>(`${environment.apiUrl}/auth/registro`, datos)
+      .pipe(tap((res) => this.guardarSesion(res)));
+  }
+
+  actualizarPerfil(): Observable<UsuarioResponse> {
+    return this.http.get<UsuarioResponse>(`${environment.apiUrl}/auth/perfil`).pipe(
+      tap((perfil) => {
+        const actual = this.user();
+        if (!actual) return;
+        this.guardarSesion({
+          ...actual,
+          nombre: perfil.nombre,
+          email: perfil.email,
+          rol: perfil.rol,
+          promocionDisponible: perfil.promocionDisponible,
+        });
+      }),
     );
   }
 

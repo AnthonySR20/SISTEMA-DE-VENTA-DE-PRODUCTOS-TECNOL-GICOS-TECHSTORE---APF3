@@ -43,9 +43,9 @@ CREATE TABLE IF NOT EXISTS pedidos (
     fecha                 TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     estado                VARCHAR(30)   NOT NULL DEFAULT 'PENDIENTE'
                           CHECK (estado IN ('PENDIENTE','ACEPTADO','EN_PREPARACION','LISTO_PARA_RECOGER','ENTREGADO','CANCELADO')),
-    estado_pago           VARCHAR(20)   NOT NULL DEFAULT 'PENDIENTE' CHECK (estado_pago IN ('PENDIENTE','PAGADO')),
-    metodo_pago           VARCHAR(30)   DEFAULT 'PAGO_PRESENCIAL'
-                          CHECK (metodo_pago IN ('YAPE','PLIN','TARJETA','TRANSFERENCIA','CONTRA_ENTREGA','PAGO_PRESENCIAL')),
+    estado_pago           VARCHAR(20)   NOT NULL DEFAULT 'PENDIENTE' CHECK (estado_pago IN ('PENDIENTE','PAGADO','ANULADO')),
+    metodo_pago           VARCHAR(30)   DEFAULT 'YAPE'
+                          CHECK (metodo_pago IN ('YAPE','PLIN','TARJETA','TRANSFERENCIA')),
     fecha_pago            TIMESTAMP,
     fecha_entrega         TIMESTAMP,
     admin_confirmo_pago_id BIGINT REFERENCES usuarios(id) ON DELETE SET NULL,
@@ -95,6 +95,6 @@ CREATE INDEX IF NOT EXISTS idx_detalles_producto    ON detalles_pedido(producto_
 -- Compatibilidad para pedidos historicos (si existieran con el modelo anterior):
 -- UPDATE pedidos SET estado = 'ENTREGADO', estado_pago = 'PAGADO' WHERE estado = 'PAGADO';
 -- UPDATE pedidos SET estado_pago = 'PENDIENTE' WHERE estado_pago IS NULL;
--- UPDATE pedidos SET metodo_pago = 'PAGO_PRESENCIAL' WHERE metodo_pago IS NULL;
+-- UPDATE pedidos SET metodo_pago = 'YAPE' WHERE metodo_pago IS NULL;
 
 -- Datos de ejemplo: ver DataInitializer/seed del proyecto. (Script de seed original omitido aqui por brevedad.)

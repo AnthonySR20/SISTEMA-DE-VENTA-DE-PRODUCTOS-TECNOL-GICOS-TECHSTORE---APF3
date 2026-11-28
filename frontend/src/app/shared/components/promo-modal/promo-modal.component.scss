@@ -1,0 +1,146 @@
+.promo-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(37, 63, 93, 0.86);
+  backdrop-filter: blur(4px);
+}
+
+.promo-tarjeta {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 44px 40px 40px;
+  border-radius: 20px;
+  background: #fdfdfe;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.32);
+  text-align: center;
+  color: #131720;
+
+  h2 {
+    margin: 24px 0 12px;
+    font-size: 1.65rem;
+    line-height: 1.3;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0 0 28px;
+    color: #4b5563;
+    font-size: 1rem;
+    line-height: 1.55;
+  }
+}
+
+.promo-cerrar {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7280;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover {
+    background: #f1f0f6;
+    color: #5726ca;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #5726ca;
+    outline-offset: 2px;
+  }
+}
+
+.promo-imagen {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  border-radius: 14px;
+  object-fit: cover;
+}
+
+.promo-insignia {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: #5726ca;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+
+  &--grande {
+    padding: 14px 28px;
+    font-size: 2.4rem;
+    letter-spacing: 0;
+  }
+}
+
+.promo-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.promo-boton {
+  min-width: 190px;
+  padding: 13px 22px;
+  border: 0;
+  border-radius: 10px;
+  background: #5726ca;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+
+  &:hover {
+    background: #461ea6;
+    transform: translateY(-1px);
+  }
+}
+
+.promo-enlace {
+  padding: 12px 10px;
+  border: 0;
+  background: transparent;
+  color: #5726ca;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 520px) {
+  .promo-tarjeta {
+    padding: 32px 22px 28px;
+
+    h2 {
+      font-size: 1.35rem;
+    }
+  }
+
+  .promo-insignia--grande {
+    font-size: 2rem;
+  }
+}

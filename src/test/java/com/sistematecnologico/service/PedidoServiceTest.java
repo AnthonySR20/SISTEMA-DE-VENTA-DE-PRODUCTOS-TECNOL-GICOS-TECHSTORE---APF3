@@ -72,6 +72,41 @@ class PedidoServiceTest {
     }
 
     @Test
+    @DisplayName("crear(): aplica el 20% de bienvenida y marca la promocion como usada")
+    void crearAplicaDescuentoDeBienvenida() {
+        cliente.setPromocionDisponible(true);
+        when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(boletaService.generarParaPedido(any(Pedido.class)))
+                .thenReturn(Boleta.builder().id(1L).numeroBoleta("B001-00000200").build());
+
+        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 3)), MetodoPago.TARJETA);
+        PedidoResponse response = pedidoService.crear("cliente@test.com", request);
+
+        assertEquals(new BigDecimal("60.00"), response.descuento());
+        assertEquals(new BigDecimal("240.00"), response.total());
+        verify(usuarioService).marcarPromocionUsada(cliente);
+    }
+
+    @Test
+    @DisplayName("crear(): no aplica descuento a un cliente sin promocion disponible")
+    void crearSinPromocionNoAplicaDescuento() {
+        when(usuarioService.porEmail("cliente@test.com")).thenReturn(cliente);
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(boletaService.generarParaPedido(any(Pedido.class)))
+                .thenReturn(Boleta.builder().id(1L).numeroBoleta("B001-00000200").build());
+
+        PedidoRequest request = new PedidoRequest(List.of(new PedidoItemRequest(10L, 3)), MetodoPago.TARJETA);
+        PedidoResponse response = pedidoService.crear("cliente@test.com", request);
+
+        assertEquals(BigDecimal.ZERO, response.descuento());
+        assertEquals(new BigDecimal("300.00"), response.total());
+        verify(usuarioService, never()).marcarPromocionUsada(any());
+    }
+
+    @Test
     @DisplayName("crear(): lanza excepcion si el stock es insuficiente")
     void crearConStockInsuficienteLanzaExcepcion() {
         producto.setStock(2);
@@ -96,6 +131,24 @@ class PedidoServiceTest {
         assertEquals(EstadoPedido.CANCELADO, response.estado());
         assertEquals(EstadoPago.ANULADO, response.estadoPago());
         assertEquals(13, producto.getStock());
+        verify(usuarioService, never()).restaurarPromocion(any());
+    }
+
+    @Test
+    @DisplayName("cancelar(): restaura la promocion si el pedido la utilizo")
+    void cancelarPedidoConDescuentoRestauraPromocion() {
+        Pedido pedido = pedidoPagado(EstadoPedido.PENDIENTE);
+        pedido.setDescuento(new BigDecimal("60.00"));
+        pedido.setTotal(new BigDecimal("240.00"));
+        cliente.setPromocionDisponible(false);
+        when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PedidoResponse response = pedidoService.cancelar(200L, "cliente@test.com", false);
+
+        assertEquals(new BigDecimal("60.00"), response.descuento());
+        assertEquals(13, producto.getStock());
+        verify(usuarioService).restaurarPromocion(cliente);
     }
 
     @Test
@@ -116,6 +169,24 @@ class PedidoServiceTest {
         PedidoResponse response = pedidoService.adminCambiarEstado(200L, EstadoPedido.ACEPTADO);
         assertEquals(EstadoPedido.ACEPTADO, response.estado());
         assertEquals(EstadoPago.PAGADO, response.estadoPago());
+    }
+
+    @Test
+    @DisplayName("adminCambiarEstado(): cancelar restaura la promocion usada")
+    void adminCancelaRestauraPromocion() {
+        Pedido pedido = pedidoPagado(EstadoPedido.PENDIENTE);
+        pedido.setDescuento(new BigDecimal("60.00"));
+        pedido.setTotal(new BigDecimal("240.00"));
+        cliente.setPromocionDisponible(false);
+        when(pedidoRepository.findById(200L)).thenReturn(Optional.of(pedido));
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        PedidoResponse response = pedidoService.adminCambiarEstado(200L, EstadoPedido.CANCELADO);
+
+        assertEquals(EstadoPedido.CANCELADO, response.estado());
+        assertEquals(EstadoPago.ANULADO, response.estadoPago());
+        assertEquals(13, producto.getStock());
+        verify(usuarioService).restaurarPromocion(cliente);
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.sistematecnologico.exception.RecursoNoEncontradoException;
 import com.sistematecnologico.exception.ReglaNegocioException;
 import com.sistematecnologico.repository.PedidoRepository;
 import com.sistematecnologico.repository.ProductoRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -39,17 +41,22 @@ public class PedidoService {
     private final UsuarioService usuarioService;
     private final InventarioService inventarioService;
     private final BoletaService boletaService;
+    private final BigDecimal porcentajePromocion;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          ProductoRepository productoRepository,
                          UsuarioService usuarioService,
                          InventarioService inventarioService,
-                         BoletaService boletaService) {
+                         BoletaService boletaService,
+                         @Value("${app.promocion.porcentaje:20}") BigDecimal porcentajePromocion) {
         this.pedidoRepository = pedidoRepository;
         this.productoRepository = productoRepository;
         this.usuarioService = usuarioService;
         this.inventarioService = inventarioService;
         this.boletaService = boletaService;
+        this.porcentajePromocion = porcentajePromocion != null
+                ? porcentajePromocion
+                : BigDecimal.valueOf(20);
     }
 
     @Transactional
@@ -109,7 +116,13 @@ public class PedidoService {
             total = total.add(subtotal);
         }
 
-        BigDecimal descuento = pedido.getDescuento() != null ? pedido.getDescuento() : BigDecimal.ZERO;
+        BigDecimal descuento = BigDecimal.ZERO;
+        if (usuario.getRol() == Rol.CLIENTE && Boolean.TRUE.equals(usuario.getPromocionDisponible())) {
+            BigDecimal porcentaje = porcentajePromocion.max(BigDecimal.ZERO).min(BigDecimal.valueOf(100));
+            descuento = total.multiply(porcentaje)
+                    .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            pedido.setDescuento(descuento);
+        }
         pedido.setTotal(total.subtract(descuento));
         Pedido guardado = pedidoRepository.save(pedido);
         for (MovimientoPendiente p : pendientes) {
@@ -119,6 +132,9 @@ public class PedidoService {
 
         Boleta boleta = boletaService.generarParaPedido(guardado);
         guardado.setBoleta(boleta);
+        if (descuento.compareTo(BigDecimal.ZERO) > 0) {
+            usuarioService.marcarPromocionUsada(usuario);
+        }
         return toResponse(guardado);
     }
 
@@ -155,7 +171,9 @@ public class PedidoService {
         if (pedido.getEstadoPago() == EstadoPago.PAGADO) {
             pedido.setEstadoPago(EstadoPago.ANULADO);
         }
-        return toResponse(pedidoRepository.save(pedido));
+        Pedido guardado = pedidoRepository.save(pedido);
+        restaurarPromocionSiAplica(guardado);
+        return toResponse(guardado);
     }
 
     @Transactional(readOnly = true)
@@ -184,7 +202,9 @@ public class PedidoService {
             if (pedido.getEstadoPago() == EstadoPago.PAGADO) {
                 pedido.setEstadoPago(EstadoPago.ANULADO);
             }
-            return toResponse(pedidoRepository.save(pedido));
+            Pedido guardado = pedidoRepository.save(pedido);
+            restaurarPromocionSiAplica(guardado);
+            return toResponse(guardado);
         }
 
         int idxActual = FLUJO.indexOf(pedido.getEstado());
@@ -228,6 +248,15 @@ public class PedidoService {
     public Pedido obtenerEntidad(Long id) {
         return pedidoRepository.findById(id)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Pedido no encontrado con id " + id));
+    }
+
+    private void restaurarPromocionSiAplica(Pedido pedido) {
+        BigDecimal descuento = pedido.getDescuento() != null ? pedido.getDescuento() : BigDecimal.ZERO;
+        if (descuento.compareTo(BigDecimal.ZERO) > 0
+                && pedido.getUsuario() != null
+                && pedido.getUsuario().getRol() == Rol.CLIENTE) {
+            usuarioService.restaurarPromocion(pedido.getUsuario());
+        }
     }
 
     private void restaurarStock(Pedido pedido) {

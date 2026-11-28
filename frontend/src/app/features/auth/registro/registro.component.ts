@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { PromoService } from '../../../core/services/promo.service';
 
 @Component({
   selector: 'app-registro',
@@ -34,7 +35,12 @@ import { AuthService } from '../../../core/services/auth.service';
 
         <div class="form-grupo">
           <label for="email">Correo electrónico</label>
-          <input id="email" type="email" formControlName="email" placeholder="tucorreo@ejemplo.com" />
+          <input
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="tucorreo@ejemplo.com"
+          />
           @if (form.controls['email'].invalid && form.controls['email'].touched) {
             <div class="form-error">Ingresa un correo válido.</div>
           }
@@ -42,7 +48,12 @@ import { AuthService } from '../../../core/services/auth.service';
 
         <div class="form-grupo">
           <label for="password">Contraseña</label>
-          <input id="password" type="password" formControlName="password" placeholder="Mínimo 8 caracteres" />
+          <input
+            id="password"
+            type="password"
+            formControlName="password"
+            placeholder="Mínimo 8 caracteres"
+          />
           @if (form.controls['password'].invalid && form.controls['password'].touched) {
             <div class="form-error">La contraseña debe tener al menos 8 caracteres.</div>
           }
@@ -50,7 +61,12 @@ import { AuthService } from '../../../core/services/auth.service';
 
         <div class="form-grupo">
           <label for="confirmar">Confirmar contraseña</label>
-          <input id="confirmar" type="password" formControlName="confirmar" placeholder="Repite la contraseña" />
+          <input
+            id="confirmar"
+            type="password"
+            formControlName="confirmar"
+            placeholder="Repite la contraseña"
+          />
           @if (form.invalid && form.controls['confirmar'].touched && form.hasError('coinciden')) {
             <div class="form-error">Las contraseñas no coinciden.</div>
           }
@@ -60,18 +76,17 @@ import { AuthService } from '../../../core/services/auth.service';
           {{ cargando() ? 'Registrando…' : 'Registrarse' }}
         </button>
 
-        <p class="auth__enlace">
-          ¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a>
-        </p>
+        <p class="auth__enlace">¿Ya tienes cuenta? <a routerLink="/login">Inicia sesión</a></p>
       </form>
     </div>
   `,
-  styleUrl: '../login/login.component.scss'
+  styleUrl: '../login/login.component.scss',
 })
 export class RegistroComponent {
   private fb = inject(FormBuilder);
   private auth = inject(AuthService);
   private router = inject(Router);
+  private promo = inject(PromoService);
 
   readonly cargando = signal(false);
   readonly error = signal('');
@@ -82,9 +97,12 @@ export class RegistroComponent {
       apellido: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, Validators.minLength(8)]],
-      confirmar: ['', Validators.required]
+      confirmar: ['', Validators.required],
     },
-    { validators: (g) => (g.get('password')?.value === g.get('confirmar')?.value ? null : { coinciden: true }) }
+    {
+      validators: (g) =>
+        g.get('password')?.value === g.get('confirmar')?.value ? null : { coinciden: true },
+    },
   );
 
   enviar(): void {
@@ -93,11 +111,14 @@ export class RegistroComponent {
     this.error.set('');
     const { confirmar: _confirmar, ...datos } = this.form.getRawValue();
     this.auth.registro(datos).subscribe({
-      next: () => this.router.navigate(['/']),
+      next: () => {
+        this.promo.mostrarBienvenida();
+        this.router.navigate(['/']);
+      },
       error: (err) => {
         this.cargando.set(false);
         this.error.set(err.error?.mensaje ?? 'No se pudo registrar. Inténtalo de nuevo.');
-      }
+      },
     });
   }
 }

@@ -10,6 +10,7 @@ import com.sistematecnologico.entity.Rol;
 import com.sistematecnologico.entity.Usuario;
 import com.sistematecnologico.exception.ConflictoException;
 import com.sistematecnologico.exception.RecursoNoEncontradoException;
+import com.sistematecnologico.exception.ReglaNegocioException;
 import com.sistematecnologico.repository.UsuarioRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -117,22 +118,57 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponse cambiarActivo(Long id, boolean activo) {
+        return cambiarActivo(id, activo, null);
+    }
+
+    @Transactional
+    public UsuarioResponse cambiarActivo(Long id, boolean activo, String emailActual) {
         Usuario usuario = entidad(id);
+        validarOperacionAdmin(usuario, emailActual, "desactivar");
+        if (!activo && Boolean.TRUE.equals(usuario.getActivo()) && usuario.getRol() == Rol.ADMIN
+                && usuarioRepository.countByRolAndActivoTrue(Rol.ADMIN) <= 1) {
+            throw new ReglaNegocioException("No se puede desactivar al ultimo administrador");
+        }
         usuario.setActivo(activo);
         return toResponse(usuarioRepository.save(usuario));
     }
 
     @Transactional
     public UsuarioResponse cambiarRol(Long id, RolUpdateRequest request) {
+        return cambiarRol(id, request, null);
+    }
+
+    @Transactional
+    public UsuarioResponse cambiarRol(Long id, RolUpdateRequest request, String emailActual) {
         Usuario usuario = entidad(id);
+        validarOperacionAdmin(usuario, emailActual, "cambiar el rol de");
+        if (usuario.getRol() == Rol.ADMIN && request.rol() != Rol.ADMIN
+                && usuarioRepository.countByRolAndActivoTrue(Rol.ADMIN) <= 1) {
+            throw new ReglaNegocioException("No se puede quitar el rol ADMIN al ultimo administrador");
+        }
         usuario.setRol(request.rol());
         return toResponse(usuarioRepository.save(usuario));
     }
 
     @Transactional
     public void eliminar(Long id) {
+        eliminar(id, null);
+    }
+
+    @Transactional
+    public void eliminar(Long id, String emailActual) {
         Usuario usuario = entidad(id);
+        validarOperacionAdmin(usuario, emailActual, "eliminar");
+        if (usuario.getRol() == Rol.ADMIN && usuarioRepository.countByRol(Rol.ADMIN) <= 1) {
+            throw new ReglaNegocioException("No se puede eliminar al ultimo administrador");
+        }
         usuarioRepository.delete(usuario);
+    }
+
+    private void validarOperacionAdmin(Usuario usuario, String emailActual, String accion) {
+        if (emailActual != null && emailActual.equalsIgnoreCase(usuario.getEmail())) {
+            throw new ReglaNegocioException("No puedes " + accion + " tu propio usuario");
+        }
     }
 
     public UsuarioResponse toResponse(Usuario u) {

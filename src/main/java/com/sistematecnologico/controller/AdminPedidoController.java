@@ -16,11 +16,13 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 
 @RestController
+@PreAuthorize("hasRole('ADMIN')")
 @RequestMapping("/api/admin/pedidos")
 @Tag(name = "Admin - Pedidos", description = "Gestion de pedidos y boletas (solo ADMIN)")
 @SecurityRequirement(name = "bearerAuth")
@@ -32,6 +34,7 @@ public class AdminPedidoController {
         this.pedidoService = pedidoService;
     }
 
+    //Listar pedidos
     @GetMapping
     @Operation(summary = "Lista todos los pedidos con filtros (estado, usuario, fechas)")
     public ResponseEntity<PageResponse<PedidoResponse>> listar(
@@ -42,7 +45,9 @@ public class AdminPedidoController {
             @PageableDefault(size = 10) Pageable pageable) {
         return ResponseEntity.ok(pedidoService.adminListar(estado, usuarioId, desde, hasta, pageable));
     }
+    //Llama al servicio para obtener los pedidos y devuelve una respuesta HTTP 200
 
+    //Cambiar estado del pedido
     @PatchMapping("/{id}/estado")
     @Operation(summary = "Cambia el estado del pedido siguiendo el flujo permitido")
     public ResponseEntity<PedidoResponse> cambiarEstado(@PathVariable Long id,

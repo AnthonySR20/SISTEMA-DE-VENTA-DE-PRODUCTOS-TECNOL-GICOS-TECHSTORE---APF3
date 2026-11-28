@@ -10,6 +10,7 @@ public record ConfiguracionResponse(
         String direccion,
         String facebookUrl,
         String instagramUrl,
-        String twitterUrl
+        String twitterUrl,
+        int promocionPorcentaje
 ) {
 }

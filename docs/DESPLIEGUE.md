@@ -53,26 +53,30 @@ El repositorio incluye un **Dockerfile** multi-etapa (JDK 21 → JRE).
    - **Instance Type**: Free (o el que prefieras)
 4. **Variables de entorno** (Environment → Add Environment Variable):
 
-   | Nombre | Valor |
-   |---|---|
-   | `SPRING_PROFILES_ACTIVE` | `prod` |
-   | `DB_URL` | `jdbc:postgresql://...:5432/techstore?sslmode=require` |
-   | `DB_USER` | tu usuario de PostgreSQL |
-   | `DB_PASSWORD` | tu contraseña de PostgreSQL |
-   | `DDL_AUTO` | `update` |
-   | `JWT_SECRET` | cadena aleatoria de 32+ caracteres |
-   | `JWT_EXPIRATION` | `86400000` |
-   | `CORS_ORIGINS` | `https://tu-frontend.vercel.app` (se completa en el paso 3) |
+   | Nombre                   | Valor                                                       |
+   | ------------------------ | ----------------------------------------------------------- |
+   | `SPRING_PROFILES_ACTIVE` | `prod`                                                      |
+   | `DB_URL`                 | `jdbc:postgresql://...:5432/techstore?sslmode=require`      |
+   | `DB_USER`                | tu usuario de PostgreSQL                                    |
+   | `DB_PASSWORD`            | tu contraseña de PostgreSQL                                 |
+   | `DDL_AUTO`               | `update`                                                    |
+   | `JWT_SECRET`             | cadena aleatoria de 32+ caracteres                          |
+   | `JWT_EXPIRATION`         | `86400000`                                                  |
+   | `CORS_ORIGINS`           | `https://tu-frontend.vercel.app` (se completa en el paso 3) |
+   | `PROMOCION_PORCENTAJE`   | `20` (opcional)                                             |
+   | `SPRINGDOC_ENABLED`      | `false` (opcional; solo `true` si quieres Swagger público)  |
 
 5. Deploy. Render construye la imagen y expone la API en `https://tu-servicio.onrender.com`.
-6. Verifica: `https://tu-servicio.onrender.com/actuator/health` → `{"status":"UP"}` y `https://tu-servicio.onrender.com/swagger-ui.html`.
+6. Verifica: `https://tu-servicio.onrender.com/actuator/health` → `{"status":"UP"}`. Para ver Swagger en producción añade temporalmente `SPRINGDOC_ENABLED=true` y abre `https://tu-servicio.onrender.com/swagger-ui.html`; déjalo en `false` al terminar.
 
 ### Alternativa: Railway
+
 - **New Project → Deploy from GitHub repo** (Railway detecta el Dockerfile).
 - Agrega las mismas variables de entorno.
 - Railway asigna el puerto vía `PORT`; la app ya lo lee (`server.port=${PORT:8080}`).
 
 ### Alternativa: build manual de la imagen
+
 ```bash
 docker build -t techstore-backend .
 docker run -p 8080:8080 \
@@ -89,7 +93,7 @@ docker run -p 8080:8080 \
 
 ## 3. Frontend en Vercel
 
-Incluye `frontend/vercel.json` con el *rewrite* de SPA.
+Incluye `frontend/vercel.json` con el _rewrite_ de SPA.
 
 1. **Import Project → GitHub** y selecciona el repositorio.
 2. **Root Directory**: `frontend`.
@@ -98,13 +102,14 @@ Incluye `frontend/vercel.json` con el *rewrite* de SPA.
    ```ts
    export const environment = {
      production: true,
-     apiUrl: 'https://tu-servicio.onrender.com/api'
+     apiUrl: "https://tu-servicio.onrender.com/api",
    };
    ```
 5. Deploy → obtienes `https://tu-frontend.vercel.app`.
 6. **Vuelve a Render** y actualiza `CORS_ORIGINS` con esa URL, luego redeploy del backend.
 
 ### Alternativa: Netlify
+
 - Incluye `frontend/netlify.toml` (build + redirect SPA).
 - **Add new site → Import from Git**.
 - **Base directory**: `frontend`; el resto lo toma de `netlify.toml`.
@@ -124,22 +129,26 @@ Incluye `frontend/vercel.json` con el *rewrite* de SPA.
 ## 5. Variables de entorno — resumen
 
 ### Backend
-| Variable | Obligatoria | Descripción |
-|---|---|---|
-| `SPRING_PROFILES_ACTIVE` | Sí | `prod` |
-| `DB_URL` | Sí | URL JDBC de PostgreSQL |
-| `DB_USER` / `DB_PASSWORD` | Sí | Credenciales de la base |
-| `JWT_SECRET` | Sí | Clave HS256 (32+ caracteres) |
-| `JWT_EXPIRATION` | No | ms de validez del token (def. 86400000) |
-| `SEED_ADMIN_PASSWORD` | No | Solo si quieres que se cree el admin inicial; sin ella no se siembran usuarios en `prod` |
-| `SEED_CLIENTE_PASSWORD` | No | Igual que la anterior para el cliente de prueba |
-| `DDL_AUTO` | No | `update` (def.) |
-| `CORS_ORIGINS` | Sí | Dominio(s) del frontend, separados por coma |
-| `PORT` | No | Puerto (lo inyecta el host) |
+
+| Variable                  | Obligatoria | Descripción                                                                              |
+| ------------------------- | ----------- | ---------------------------------------------------------------------------------------- |
+| `SPRING_PROFILES_ACTIVE`  | Sí          | `prod`                                                                                   |
+| `DB_URL`                  | Sí          | URL JDBC de PostgreSQL                                                                   |
+| `DB_USER` / `DB_PASSWORD` | Sí          | Credenciales de la base                                                                  |
+| `JWT_SECRET`              | Sí          | Clave HS256 (32+ caracteres)                                                             |
+| `JWT_EXPIRATION`          | No          | ms de validez del token (def. 86400000)                                                  |
+| `SEED_ADMIN_PASSWORD`     | No          | Solo si quieres que se cree el admin inicial; sin ella no se siembran usuarios en `prod` |
+| `SEED_CLIENTE_PASSWORD`   | No          | Igual que la anterior para el cliente de prueba                                          |
+| `DDL_AUTO`                | No          | `update` (def.)                                                                          |
+| `PROMOCION_PORCENTAJE`    | No          | Descuento de primera compra (def. `20`)                                                  |
+| `SPRINGDOC_ENABLED`       | No          | `false` en producción; `true` solo para revisar Swagger                                  |
+| `CORS_ORIGINS`            | Sí          | Dominio(s) del frontend, separados por coma                                              |
+| `PORT`                    | No          | Puerto (lo inyecta el host)                                                              |
 
 ### Frontend
-| Archivo | Variable | Descripción |
-|---|---|---|
+
+| Archivo               | Variable | Descripción                               |
+| --------------------- | -------- | ----------------------------------------- |
 | `environment.prod.ts` | `apiUrl` | URL base del backend (`https://host/api`) |
 
 ---
@@ -151,18 +160,23 @@ Incluye `frontend/vercel.json` con el *rewrite* de SPA.
 - [ ] Swagger UI abre y el botón **Authorize** acepta el token.
 - [ ] El frontend carga el catálogo (sin errores de CORS en la consola).
 - [ ] Login desde el frontend redirige al panel acorde al rol.
-- [ ] Crear un pedido de prueba y verlo en **Mis pedidos**.
+- [ ] Crear un pedido de prueba y verlo en **Mis pedidos** (pago simulado: queda `PAGADO` y se genera boleta).
+- [ ] Como visitante, ver el popup de invitado al cargar/recargar/abrir otra ventana; **Más tarde** lo pospone 3 min y la **×** lo cierra hasta la próxima carga; registrarse y ver el popup de bienvenida.
+- [ ] Confirmar que la primera compra muestra el `descuento` configurado (20% por defecto) y que al cancelar se restaura la promoción.
+- [ ] En administrador, abrir **Inventario**, **Banners** y **Configuración** sin errores 403.
 
 ---
 
 ## 7. Notas y solución de problemas
 
-| Síntoma | Causa probable | Solución |
-|---|---|---|
-| Error CORS en el navegador | `CORS_ORIGINS` no incluye el dominio del frontend | Actualiza la variable y redeploy del backend |
-| 401 tras login | `JWT_SECRET` distinto entre arranques | Fija `JWT_SECRET` en el entorno |
-| `password authentication failed` | Credenciales PG incorrectas | Revisa `DB_USER`/`DB_PASSWORD`/`DB_URL` |
-| La SPA da 404 al recargar rutas | Falta el rewrite | Usa `vercel.json` / `netlify.toml` incluidos |
-| El backend tarda en despertar | Plan free de Render | Espera el arranque en frío (~50 s) |
+| Síntoma                          | Causa probable                                    | Solución                                     |
+| -------------------------------- | ------------------------------------------------- | -------------------------------------------- |
+| Error CORS en el navegador       | `CORS_ORIGINS` no incluye el dominio del frontend | Actualiza la variable y redeploy del backend |
+| 401 tras login                   | `JWT_SECRET` distinto entre arranques             | Fija `JWT_SECRET` en el entorno              |
+| `password authentication failed` | Credenciales PG incorrectas                       | Revisa `DB_USER`/`DB_PASSWORD`/`DB_URL`      |
+| La SPA da 404 al recargar rutas  | Falta el rewrite                                  | Usa `vercel.json` / `netlify.toml` incluidos |
+| El backend tarda en despertar    | Plan free de Render                               | Espera el arranque en frío (~50 s)           |
 
-> Los secretos **nunca** se suben al repositorio: todo se inyecta por variables de entorno.
+> Los secretos **nunca** se suben al repositorio: todo se inyecta por variables de entorno. Si una contraseña real estuvo antes en el código, rótala en el proveedor antes de desplegar.
+>
+> Este repositorio está **preparado** para Render/Vercel; el despliegue externo lo ejecuta el usuario desde su cuenta. Hasta entonces no hay URL pública operativa garantizada.

@@ -3,7 +3,12 @@ import { DecimalPipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProductoService } from '../../../core/services/producto.service';
 import { CategoriaService } from '../../../core/services/categoria.service';
-import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } from '../../../core/models/models';
+import {
+  CategoriaResponse,
+  PageResponse,
+  ProductoRequest,
+  ProductoResponse,
+} from '../../../core/models/models';
 
 @Component({
   selector: 'app-productos',
@@ -21,7 +26,13 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
           <table class="tabla">
             <thead>
               <tr>
-                <th>ID</th><th>Nombre</th><th>Categoría</th><th>Precio</th><th>Stock</th><th>Estado</th><th>Acciones</th>
+                <th>ID</th>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th>Precio</th>
+                <th>Stock</th>
+                <th>Estado</th>
+                <th>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -39,11 +50,15 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
                   </td>
                   <td>
                     <button class="boton boton-ghost boton-sm" (click)="editar(p)">Editar</button>
-                    <button class="boton boton-peligro boton-sm" (click)="eliminar(p)">Eliminar</button>
+                    <button class="boton boton-peligro boton-sm" (click)="eliminar(p)">
+                      Eliminar
+                    </button>
                   </td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="vacio">No hay productos.</td></tr>
+                <tr>
+                  <td colspan="7" class="vacio">No hay productos.</td>
+                </tr>
               }
             </tbody>
           </table>
@@ -51,9 +66,21 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
 
         @if (pagina() && pagina()!.totalPaginas > 1) {
           <div class="paginacion">
-            <button class="boton boton-ghost boton-sm" [disabled]="actual() === 0" (click)="cambiarPagina(actual() - 1)">‹ Anterior</button>
+            <button
+              class="boton boton-ghost boton-sm"
+              [disabled]="actual() === 0"
+              (click)="cambiarPagina(actual() - 1)"
+            >
+              ‹ Anterior
+            </button>
             <span class="pag-info">Página {{ actual() + 1 }} de {{ pagina()!.totalPaginas }}</span>
-            <button class="boton boton-ghost boton-sm" [disabled]="pagina()!.ultima" (click)="cambiarPagina(actual() + 1)">Siguiente ›</button>
+            <button
+              class="boton boton-ghost boton-sm"
+              [disabled]="pagina()!.ultima"
+              (click)="cambiarPagina(actual() + 1)"
+            >
+              Siguiente ›
+            </button>
           </div>
         }
       </section>
@@ -71,6 +98,16 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
           <div class="form-grupo">
             <label>Descripción</label>
             <textarea formControlName="descripcion"></textarea>
+          </div>
+          <div class="admin__dos">
+            <div class="form-grupo">
+              <label>Marca</label>
+              <input formControlName="marca" placeholder="Ej. Lenovo" />
+            </div>
+            <div class="form-grupo">
+              <label>URL de imagen</label>
+              <input formControlName="imagenUrl" placeholder="/productos/imagen.webp" />
+            </div>
           </div>
           <div class="form-grupo">
             <label>Categoría</label>
@@ -107,7 +144,11 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
             </label>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="boton boton-primario" type="submit" [disabled]="form.invalid || guardando()">
+            <button
+              class="boton boton-primario"
+              type="submit"
+              [disabled]="form.invalid || guardando()"
+            >
               {{ guardando() ? 'Guardando…' : 'Guardar' }}
             </button>
             @if (form.controls['id'].value) {
@@ -118,7 +159,7 @@ import { CategoriaResponse, PageResponse, ProductoRequest, ProductoResponse } fr
       </aside>
     </div>
   `,
-  styleUrl: '../categorias/categorias.component.scss'
+  styleUrl: '../categorias/categorias.component.scss',
 })
 export class ProductosComponent implements OnInit {
   private productoService = inject(ProductoService);
@@ -136,10 +177,12 @@ export class ProductosComponent implements OnInit {
     id: [null as number | null],
     nombre: ['', Validators.required],
     descripcion: [''],
+    marca: [''],
+    imagenUrl: [''],
     categoriaId: [null as number | null, Validators.required],
     precio: [0 as number | null, [Validators.required, Validators.min(0.01)]],
     stock: [0 as number | null, [Validators.required, Validators.min(0)]],
-    activo: [true]
+    activo: [true],
   });
 
   ngOnInit(): void {
@@ -148,13 +191,15 @@ export class ProductosComponent implements OnInit {
   }
 
   cargar(): void {
-    this.productoService.listar({ pagina: this.actual(), tamanio: 10, soloActivos: false }).subscribe({
-      next: (res) => {
-        this.productos.set(res.contenido);
-        this.pagina.set(res);
-      },
-      error: (err) => this.error.set(err.error?.mensaje ?? 'Error al cargar productos.')
-    });
+    this.productoService
+      .listar({ pagina: this.actual(), tamanio: 10, soloActivos: false })
+      .subscribe({
+        next: (res) => {
+          this.productos.set(res.contenido);
+          this.pagina.set(res);
+        },
+        error: (err) => this.error.set(err.error?.mensaje ?? 'Error al cargar productos.'),
+      });
   }
 
   cambiarPagina(p: number): void {
@@ -163,7 +208,17 @@ export class ProductosComponent implements OnInit {
   }
 
   nuevo(): void {
-    this.form.reset({ id: null, nombre: '', descripcion: '', categoriaId: null, precio: 0, stock: 0, activo: true });
+    this.form.reset({
+      id: null,
+      nombre: '',
+      descripcion: '',
+      marca: '',
+      imagenUrl: '',
+      categoriaId: null,
+      precio: 0,
+      stock: 0,
+      activo: true,
+    });
   }
 
   editar(p: ProductoResponse): void {
@@ -171,10 +226,12 @@ export class ProductosComponent implements OnInit {
       id: p.id,
       nombre: p.nombre,
       descripcion: p.descripcion,
+      marca: p.marca ?? '',
+      imagenUrl: p.imagenUrl ?? '',
       categoriaId: p.categoriaId,
       precio: p.precio,
       stock: p.stock,
-      activo: p.activo
+      activo: p.activo,
     });
   }
 
@@ -184,10 +241,12 @@ export class ProductosComponent implements OnInit {
     const request: ProductoRequest = {
       nombre: resto.nombre,
       descripcion: resto.descripcion ?? '',
+      marca: resto.marca || null,
+      imagenUrl: resto.imagenUrl || null,
       precio: resto.precio!,
       stock: resto.stock!,
       categoriaId: resto.categoriaId!,
-      activo: activo!
+      activo: activo!,
     };
     this.guardando.set(true);
     this.error.set('');
@@ -203,7 +262,7 @@ export class ProductosComponent implements OnInit {
       error: (err) => {
         this.guardando.set(false);
         this.error.set(err.error?.mensaje ?? 'No se pudo guardar el producto.');
-      }
+      },
     });
   }
 
@@ -211,7 +270,7 @@ export class ProductosComponent implements OnInit {
     if (!confirm(`¿Eliminar el producto "${p.nombre}"?`)) return;
     this.productoService.eliminar(p.id).subscribe({
       next: () => this.cargar(),
-      error: (err) => this.error.set(err.error?.mensaje ?? 'No se pudo eliminar.')
+      error: (err) => this.error.set(err.error?.mensaje ?? 'No se pudo eliminar.'),
     });
   }
 }
